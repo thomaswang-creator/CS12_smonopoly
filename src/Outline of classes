@@ -1,0 +1,596 @@
+import java.util.ArrayList;
+import javax.swing.Timer;
+import javax.sound.sampled.*;
+import java.io.File;
+
+public class Smunopoly {
+    public static void main(String[] args) {
+        GameController controller = new GameController();
+        controller.start();
+    }
+}
+
+
+enum GameEndMode {
+    TIMER_ONLY,
+    TIMER_OR_BANKRUPTCY
+}
+
+class GameSettings {
+    private GameEndMode endMode;
+    private int countdownMinutes;
+
+    public GameSettings(GameEndMode endMode) {
+        this.endMode = endMode;
+        this.countdownMinutes = 20;
+    }
+
+    public GameEndMode getEndMode() {
+        return endMode;
+    }
+
+    public int getCountdownMinutes() {
+        return countdownMinutes;
+    }
+}
+
+class Game {
+    private Board board;
+    private Player[] players;
+    private int currentPlayerIndex;
+    private GameSettings settings;
+    private boolean gameOver;
+
+    public Game(Player[] players, GameSettings settings) {
+        this.players = players;
+        this.settings = settings;
+        this.board = new Board();
+        this.currentPlayerIndex = 0;
+        this.gameOver = false;
+    }
+
+    public Player getCurrentPlayer() {
+        return players[currentPlayerIndex];
+    }
+
+    public void nextTurn() {
+        currentPlayerIndex = (currentPlayerIndex + 1) % players.length;
+    }
+
+    public boolean isGameOver() {
+        return gameOver;
+    }
+
+    public void endGame() {
+        gameOver = true;
+    }
+
+    public Player getWinner() {
+        Player winner = players[0];
+
+        for (Player player : players) {
+            if (player.getDebitCard().getBalance() > winner.getDebitCard().getBalance()) {
+                winner = player;
+            }
+        }
+
+        return winner;
+    }
+
+    public Player[] getPlayers() {
+        return players;
+    }
+
+    public Board getBoard() {
+        return board;
+    }
+
+    public GameSettings getSettings() {
+        return settings;
+    }
+}
+
+class Player {
+    private String name;
+    private int position;
+    private DebitCard debitCard;
+    private ArrayList<PropertyTile> properties;
+    private boolean bankrupt;
+    private boolean inJail;
+
+    public Player(String name) {
+        this.name = name;
+        this.position = 0;
+        this.debitCard = new DebitCard(1500);
+        this.properties = new ArrayList<>();
+        this.bankrupt = false;
+        this.inJail = false;
+    }
+
+    public void move(int spaces, Board board) {
+        position = (position + spaces) % board.getSize();
+    }
+
+    public void addProperty(PropertyTile property) {
+        properties.add(property);
+    }
+
+    public void pay(Player receiver, int amount) {
+        debitCard.withdraw(amount);
+        receiver.getDebitCard().deposit(amount);
+
+        if (debitCard.getBalance() < 0) {
+            bankrupt = true;
+        }
+    }
+
+    public void payBank(int amount) {
+        debitCard.withdraw(amount);
+
+        if (debitCard.getBalance() < 0) {
+            bankrupt = true;
+        }
+    }
+
+    public void receiveMoney(int amount) {
+        debitCard.deposit(amount);
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public int getPosition() {
+        return position;
+    }
+
+    public DebitCard getDebitCard() {
+        return debitCard;
+    }
+
+    public ArrayList<PropertyTile> getProperties() {
+        return properties;
+    }
+
+    public boolean isBankrupt() {
+        return bankrupt;
+    }
+
+    public boolean isInJail() {
+        return inJail;
+    }
+
+    public void setInJail(boolean inJail) {
+        this.inJail = inJail;
+    }
+}
+
+class DebitCard {
+    private int balance;
+
+    public DebitCard(int startingBalance) {
+        this.balance = startingBalance;
+    }
+
+    public void deposit(int amount) {
+        balance += amount;
+    }
+
+    public void withdraw(int amount) {
+        balance -= amount;
+    }
+
+    public int getBalance() {
+        return balance;
+    }
+}
+
+class Board {
+    private Tile[] tiles;
+
+    public Board() {
+        tiles = new Tile[40];
+        createBoard();
+    }
+
+    private void createBoard() {
+        tiles[0] = new GoTile("First Day of School");
+
+        tiles[1] = new PropertyTile("Math Classroom", 100, 20);
+        tiles[2] = new EventTile("Pop Quiz");
+        tiles[3] = new PropertyTile("Science Lab", 120, 25);
+        tiles[4] = new EventTile("Lunch Detention");
+        tiles[5] = new PropertyTile("Library", 140, 30);
+        tiles[6] = new EventTile("Fire Drill");
+        tiles[7] = new PropertyTile("Gym", 150, 35);
+        tiles[8] = new PropertyTile("Art Room", 160, 40);
+        tiles[9] = new EventTile("Homework Pass");
+
+        tiles[10] = new JailTile("Principal's Office");
+
+        tiles[11] = new PropertyTile("Music Room", 170, 45);
+        tiles[12] = new EventTile("Pop Quiz");
+        tiles[13] = new PropertyTile("Computer Lab", 180, 50);
+        tiles[14] = new PropertyTile("Cafeteria", 190, 55);
+        tiles[15] = new EventTile("School Award");
+        tiles[16] = new PropertyTile("History Classroom", 200, 60);
+        tiles[17] = new EventTile("Lost Textbook Fee");
+        tiles[18] = new PropertyTile("English Classroom", 210, 65);
+        tiles[19] = new PropertyTile("School Auditorium", 220, 70);
+
+        tiles[20] = new EventTile("Free Lunch");
+
+        tiles[21] = new PropertyTile("Counselor Office", 230, 75);
+        tiles[22] = new EventTile("Surprise Test");
+        tiles[23] = new PropertyTile("Robotics Lab", 240, 80);
+        tiles[24] = new PropertyTile("Drama Room", 250, 85);
+        tiles[25] = new EventTile("Club Fundraiser");
+        tiles[26] = new PropertyTile("Study Hall", 260, 90);
+        tiles[27] = new PropertyTile("Teacher Lounge", 270, 95);
+        tiles[28] = new EventTile("Late Assignment");
+        tiles[29] = new PropertyTile("Principal's Suite", 280, 100);
+
+        tiles[30] = new GoToJailTile("Sent to Detention");
+
+        tiles[31] = new PropertyTile("Chemistry Lab", 300, 110);
+        tiles[32] = new EventTile("Science Fair Prize");
+        tiles[33] = new PropertyTile("Biology Lab", 310, 115);
+        tiles[34] = new EventTile("Forgot Homework");
+        tiles[35] = new PropertyTile("School Bus Stop", 320, 120);
+        tiles[36] = new EventTile("Field Trip");
+        tiles[37] = new PropertyTile("Exam Hall", 350, 130);
+        tiles[38] = new EventTile("Final Exam Fee");
+        tiles[39] = new PropertyTile("Graduation Stage", 400, 150);
+    }
+
+    public Tile getTile(int position) {
+        return tiles[position];
+    }
+
+    public int getSize() {
+        return tiles.length;
+    }
+}
+
+abstract class Tile {
+    protected String name;
+
+    public Tile(String name) {
+        this.name = name;
+    }
+
+    public abstract void landOn(Player player, Game game);
+
+    public String getName() {
+        return name;
+    }
+}
+
+class GoTile extends Tile {
+    public GoTile(String name) {
+        super(name);
+    }
+
+    @Override
+    public void landOn(Player player, Game game) {
+        player.receiveMoney(200);
+    }
+}
+
+class PropertyTile extends Tile {
+    private int price;
+    private int rent;
+    private Player owner;
+
+    public PropertyTile(String name, int price, int rent) {
+        super(name);
+        this.price = price;
+        this.rent = rent;
+        this.owner = null;
+    }
+
+    @Override
+    public void landOn(Player player, Game game) {
+        if (owner == null) {
+            // GUI should ask player if they want to buy this property.
+        } else if (owner != player) {
+            player.pay(owner, rent);
+        }
+    }
+
+    public void buy(Player player) {
+        if (owner == null && player.getDebitCard().getBalance() >= price) {
+            player.payBank(price);
+            owner = player;
+            player.addProperty(this);
+        }
+    }
+
+    public boolean isOwned() {
+        return owner != null;
+    }
+
+    public Player getOwner() {
+        return owner;
+    }
+
+    public int getPrice() {
+        return price;
+    }
+
+    public int getRent() {
+        return rent;
+    }
+}
+
+class EventTile extends Tile {
+    public EventTile(String name) {
+        super(name);
+    }
+
+    @Override
+    public void landOn(Player player, Game game) {
+        if (name.equals("Pop Quiz")) {
+            player.payBank(50);
+        } else if (name.equals("School Award")) {
+            player.receiveMoney(100);
+        } else if (name.equals("Homework Pass")) {
+            player.receiveMoney(75);
+        } else if (name.equals("Lost Textbook Fee")) {
+            player.payBank(80);
+        } else if (name.equals("Free Lunch")) {
+            player.receiveMoney(50);
+        } else if (name.equals("Surprise Test")) {
+            player.payBank(60);
+        } else if (name.equals("Club Fundraiser")) {
+            player.receiveMoney(90);
+        } else if (name.equals("Late Assignment")) {
+            player.payBank(40);
+        } else if (name.equals("Science Fair Prize")) {
+            player.receiveMoney(120);
+        } else if (name.equals("Forgot Homework")) {
+            player.payBank(70);
+        } else if (name.equals("Field Trip")) {
+            player.receiveMoney(100);
+        } else if (name.equals("Final Exam Fee")) {
+            player.payBank(100);
+        }
+    }
+}
+
+class JailTile extends Tile {
+    public JailTile(String name) {
+        super(name);
+    }
+
+    @Override
+    public void landOn(Player player, Game game) {
+        player.setInJail(true);
+    }
+}
+
+class GoToJailTile extends Tile {
+    public GoToJailTile(String name) {
+        super(name);
+    }
+
+    @Override
+    public void landOn(Player player, Game game) {
+        player.setInJail(true);
+        // In a full version, move player to position 10.
+    }
+}
+
+// =====================
+// CONTROLLER CLASSES
+// =====================
+
+class GameController {
+    private Game game;
+    private GameScreen gameScreen;
+    private SoundController soundController;
+    private TimerController timerController;
+
+    public void start() {
+        StartScreen startScreen = new StartScreen(this);
+        startScreen.show();
+    }
+
+    public void createGame(String[] playerNames, GameEndMode mode) {
+        Player[] players = new Player[4];
+
+        for (int i = 0; i < 4; i++) {
+            players[i] = new Player(playerNames[i]);
+        }
+
+        GameSettings settings = new GameSettings(mode);
+        game = new Game(players, settings);
+
+        soundController = new SoundController();
+        timerController = new TimerController(game, this);
+
+        gameScreen = new GameScreen(game, this);
+        gameScreen.show();
+
+        timerController.startTimer();
+    }
+
+    public void takeTurn() {
+        Player currentPlayer = game.getCurrentPlayer();
+
+        int diceRoll = rollDice();
+        currentPlayer.move(diceRoll, game.getBoard());
+
+        Tile landedTile = game.getBoard().getTile(currentPlayer.getPosition());
+
+        playSoundForTile(landedTile);
+
+        landedTile.landOn(currentPlayer, game);
+
+        checkGameEnd();
+
+        if (!game.isGameOver()) {
+            game.nextTurn();
+            gameScreen.refresh();
+        }
+    }
+
+    private int rollDice() {
+        return (int)(Math.random() * 6) + 1;
+    }
+
+    private void playSoundForTile(Tile tile) {
+        if (tile instanceof JailTile || tile instanceof GoToJailTile) {
+            soundController.playSound("teacher_jail.wav");
+        } else if (tile instanceof EventTile) {
+            soundController.playSound("school_event.wav");
+        }
+    }
+
+    public void checkGameEnd() {
+        if (game.getSettings().getEndMode() == GameEndMode.TIMER_OR_BANKRUPTCY) {
+            for (Player player : game.getPlayers()) {
+                if (player.isBankrupt()) {
+                    endGame();
+                    return;
+                }
+            }
+        }
+    }
+
+    public void endGame() {
+        game.endGame();
+        Player winner = game.getWinner();
+        gameScreen.showWinner(winner);
+    }
+}
+
+class TimerController {
+    private Game game;
+    private GameController gameController;
+    private int secondsLeft;
+    private Timer timer;
+
+    public TimerController(Game game, GameController gameController) {
+        this.game = game;
+        this.gameController = gameController;
+        this.secondsLeft = game.getSettings().getCountdownMinutes() * 60;
+    }
+
+    public void startTimer() {
+        timer = new Timer(1000, e -> {
+            secondsLeft--;
+
+            if (secondsLeft <= 0) {
+                timer.stop();
+                gameController.endGame();
+            }
+        });
+
+        timer.start();
+    }
+
+    public int getSecondsLeft() {
+        return secondsLeft;
+    }
+}
+
+class SoundController {
+    public void playSound(String fileName) {
+        try {
+            File soundFile = new File("assets/sounds/" + fileName);
+            AudioInputStream audioStream = AudioSystem.getAudioInputStream(soundFile);
+
+            Clip clip = AudioSystem.getClip();
+            clip.open(audioStream);
+            clip.start();
+        } catch (Exception e) {
+            System.out.println("Could not play sound: " + fileName);
+        }
+    }
+}
+
+// =====================
+// GUI PLACEHOLDER CLASSES
+// =====================
+
+class StartScreen {
+    private GameController controller;
+
+    public StartScreen(GameController controller) {
+        this.controller = controller;
+    }
+
+    public void show() {
+        // Replace this placeholder with real Swing GUI later.
+        String[] names = {"Player 1", "Player 2", "Player 3", "Player 4"};
+        controller.createGame(names, GameEndMode.TIMER_OR_BANKRUPTCY);
+    }
+}
+
+class GameScreen {
+    private Game game;
+    private GameController controller;
+
+    public GameScreen(Game game, GameController controller) {
+        this.game = game;
+        this.controller = controller;
+    }
+
+    public void show() {
+        System.out.println("Smunopoly has started!");
+        System.out.println("Current player: " + game.getCurrentPlayer().getName());
+    }
+
+    public void refresh() {
+        System.out.println("Game refreshed.");
+        System.out.println("Current player: " + game.getCurrentPlayer().getName());
+    }
+
+    public void showWinner(Player winner) {
+        System.out.println("Winner: " + winner.getName());
+        System.out.println("Money: $" + winner.getDebitCard().getBalance());
+    }
+}
+
+class PlayerPanel {
+    private Player player;
+
+    public PlayerPanel(Player player) {
+        this.player = player;
+    }
+
+    public void refresh() {
+        System.out.println(player.getName());
+        System.out.println("Debit balance: $" + player.getDebitCard().getBalance());
+
+        if (player.getProperties().size() <= 3) {
+            for (PropertyTile property : player.getProperties()) {
+                System.out.println(property.getName());
+            }
+        } else {
+            System.out.println("Properties stacked. Click More to see all.");
+        }
+    }
+
+    public void showMoreProperties() {
+        PropertyPopup popup = new PropertyPopup(player);
+        popup.show();
+    }
+}
+
+class PropertyPopup {
+    private Player player;
+
+    public PropertyPopup(Player player) {
+        this.player = player;
+    }
+
+    public void show() {
+        System.out.println("Properties owned by " + player.getName() + ":");
+
+        for (PropertyTile property : player.getProperties()) {
+            System.out.println("- " + property.getName());
+        }
+    }
+}
